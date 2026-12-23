@@ -45,7 +45,7 @@ func main() {
 	var all bool
 	flag.BoolVar(&all, "a", false, "Print all files and their licenses, not just problematic files.")
 	var subdir string
-	flag.StringVar(&subdir, "d", "", "Only run on files in the specified subdirectory")
+	flag.StringVar(&subdir, "d", "", "Only run on files in the specified subdirectory (relative to the explicit target, or the working directory if omitted)")
 	var logFile string
 	flag.StringVar(&logFile, "f", "", "Send output to this file (in addition to stdout)")
 	var profile bool
@@ -112,7 +112,9 @@ func main() {
 		w = io.MultiWriter(os.Stdout, f)
 	}
 
-	if subdir != `` {
+	// Preserve the caller's location only when discovering the project root.
+	// With an explicit target, resolve relative paths after entering it.
+	if subdir != `` && cd == `` {
 		var err error
 		subdir, err = filepath.Abs(subdir)
 		if err != nil {
@@ -158,6 +160,8 @@ func main() {
 
 	if subdir == `` {
 		subdir = `.`
+	} else if !filepath.IsAbs(subdir) {
+		subdir = filepath.Clean(subdir)
 	} else {
 		cur, err := os.Getwd()
 		if err != nil {
