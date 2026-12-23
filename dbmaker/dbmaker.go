@@ -62,6 +62,6 @@ func main() {
 }
 
 func bail() {
-	fmt.Fprintf(os.Stderr, "Usage: %s <dir> <licensedb>\n")
+	fmt.Fprintf(os.Stderr, "Usage: %s <dir> <licensedb>\n", os.Args[0])
 	os.Exit(1)
 }
