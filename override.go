@@ -28,8 +28,22 @@ import (
 
 var override = make(map[string][]License)
 
-func loadOverrides() {
-	filepath.Walk(".", func(name string, info os.FileInfo, err error) error {
+// Walk reads a directory's names before it stats each entry. An entry may
+// disappear in between, but other failures must not hide license overrides.
+func walkOverrides(root string, visit func(string, os.FileInfo) error) error {
+	return filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			if path != root && os.IsNotExist(err) {
+				return nil
+			}
+			return err
+		}
+		return visit(path, info)
+	})
+}
+
+func loadOverrides() error {
+	return walkOverrides(".", func(name string, info os.FileInfo) error {
 		if filepath.Base(name) == `.git` {
 			return filepath.SkipDir
 		}
@@ -37,23 +51,24 @@ func loadOverrides() {
 			return nil
 		}
 		if strings.HasSuffix(name, `.dependency_license`) {
-			loadOverrideFile(name, false)
+			if err := loadOverrideFile(name, false); err != nil {
+				return err
+			}
 		}
 		if strings.Contains(name, `.dependency_licenses`+string(os.PathSeparator)) {
-			loadOverrideFile(name, true)
+			return loadOverrideFile(name, true)
 		}
 		return nil
 	})
 }
 
-func loadOverrideFile(overrideFile string, isDir bool) {
-	if _, err := os.Stat(overrideFile); err != nil {
-		return
-	}
-
+func loadOverrideFile(overrideFile string, isDir bool) error {
 	f, err := os.Open(overrideFile)
+	if os.IsNotExist(err) {
+		return nil
+	}
 	if err != nil {
-		panic(err)
+		return err
 	}
 	defer f.Close()
 
@@ -107,11 +122,7 @@ func loadOverrideFile(overrideFile string, isDir bool) {
 		regexps = append(regexps, licenseFilter{License(lic), re})
 	}
 
-	err = filepath.Walk(`.`, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			return err
-		}
-
+	return walkOverrides(`.`, func(path string, info os.FileInfo) error {
 		for _, filter := range regexps {
 			if filter.Regexp.MatchString(path) {
 				override[path] = append(override[path], filter.License)
@@ -120,8 +131,4 @@ func loadOverrideFile(overrideFile string, isDir bool) {
 
 		return nil
 	})
-
-	if err != nil {
-		panic(`Failed when enumerating working directory: ` + err.Error())
-	}
 }

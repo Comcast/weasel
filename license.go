@@ -173,7 +173,11 @@ func main() {
 		}
 	}
 
-	loadOverrides()
+	if err := loadOverrides(); err != nil {
+		fmt.Fprintln(w, "Failed to load license overrides:", err)
+		exit(1)
+		return
+	}
 	recordDocumentedLicenses()
 
 	files := make(map[string][]License)
